@@ -2,6 +2,7 @@ import asyncio
 
 import mistralai.workflows as workflows
 import mistralai.workflows.plugins.mistralai as workflows_mistralai
+from pydantic import BaseModel, ConfigDict
 
 # Implements the Studio prompt "btc-price-now-usd":
 # BTC price on Coinbase in USD, no intro, plus a second line based on
@@ -25,10 +26,16 @@ async def fetch_btc_snapshot() -> dict:
     return {"price": ticker["price"], "candles": candles}
 
 
+class RunInput(BaseModel):
+    # A webhook trigger sends the whole HTTP request (method, headers, body...) as input,
+    # while chat and API runs send {}. Ignoring unknown fields accepts both.
+    model_config = ConfigDict(extra="ignore")
+
+
 @workflows.workflow.define(name="btc-price-now-usd-workflow")
 class BtcPriceWorkflow:
     @workflows.workflow.entrypoint
-    async def run(self) -> workflows_mistralai.ChatAssistantWorkflowOutput:
+    async def run(self, params: RunInput) -> workflows_mistralai.ChatAssistantWorkflowOutput:
         try:
             snapshot = await fetch_btc_snapshot()
             price = snapshot["price"]
